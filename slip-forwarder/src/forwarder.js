@@ -28,16 +28,18 @@ export function formatCaption(template, slip, { timezone, now = new Date(), reci
     caption: slip.caption || '',
     source: slip.source || '',
     // From = the group the slip was posted in; To = the group/person it is being sent to.
-    payer: slip.rule?.from || slip.fromName || slip.source || '',
-    payee: slip.rule?.to || recipient,
     slip_payer: d.payer || unknown,
     slip_payee: d.payee || unknown,
     amount: d.amount || unknown,
     slip_date: d.date || unknown,
     reference: d.reference || unknown,
   };
+  const fill = (t) => String(t).replace(/\{(\w+)\}/g, (m, k) => (k in fields ? fields[k] : m));
+  fields.payer = slip.rule?.from ? fill(slip.rule.from) : slip.fromName || slip.source || '';
+  fields.payee = slip.rule?.to ? fill(slip.rule.to) : recipient;
   return (template || '{caption}')
     .replace(/\{(\w+)\}/g, (m, k) => (k in fields ? fields[k] : m))
+    .concat(isText(slip) ? `\n\n📝 Message:\n${slip.data.toString('utf8')}` : '')
     .split('\n')
     .filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim())) // drop empty lines left by blank fields
     .join('\n')
@@ -55,12 +57,20 @@ export function findRule(rules = [], slip) {
     if (r.group && norm(r.group) !== norm(slip.fromName)) return false;
     if (r.currency) {
       const cur = norm(r.currency);
-      const onSlip = norm(slip.details?.currency) === cur || norm(slip.details?.amount).includes(cur);
-      const inCaption = new RegExp(`\\b${cur.replace(/[^a-z0-9]/g, '')}\\b`, 'i').test(slip.caption || '');
+      const word = new RegExp(`\\b${cur.replace(/[^a-z0-9]/g, '')}\\b`, 'i');
+      const onSlip = norm(slip.details?.currency) === cur || word.test(slip.details?.amount || '');
+      const inCaption = word.test(slip.caption || '');
       if (!onSlip && !inCaption) return false;
     }
     return true;
   });
+}
+
+export const isText = (slip) => slip.mimetype === 'text/plain';
+
+// Cheap check before asking Claude about a chat message: does it mention money at all?
+export function looksLikePaymentText(text = '') {
+  return /\d/.test(text) && /(usd|usdt|us\$|\$|₹|inr|rs\.?\s|aed|eur|gbp|sent|paid|transfer|remit|wire|swift|utr|payment|credited|debited)/i.test(text);
 }
 
 export function hashSlip(slip) {
@@ -97,6 +107,8 @@ export class Forwarder {
 
   /** Entry point for every channel when a slip comes in. */
   async receive(slip) {
+    // Text messages need Claude to tell whether they are about a payment; without it they are ignored.
+    if (isText(slip) && (!this.extract || !looksLikePaymentText(slip.data.toString('utf8')))) return { status: 'ignored' };
     const hash = hashSlip(slip);
     if (this.config.skipDuplicates !== false && this.store.has(hash)) {
       const prev = this.store.get(hash);
@@ -109,12 +121,17 @@ export class Forwarder {
       try {
         slip.details = await this.extract(slip);
         // Pictures that aren't payment slips are dropped, unless the sender captioned them "slip".
+        if (slip.details.is_payment_slip === false && isText(slip)) return { status: 'not-a-slip' };
         if (slip.details.is_payment_slip === false && !/\bslip\b/i.test(slip.caption || '')) {
           this.log.info(`Ignored a picture from ${slip.source}: it doesn't look like a payment slip.`);
           await this.approver?.notify?.(`ℹ️ Ignored a picture from ${slip.source}: it doesn't look like a payment slip. Send it again with the caption "slip" to force it.`);
           return { status: 'not-a-slip' };
         }
       } catch (err) {
+        if (isText(slip)) {
+          this.log.warn(`Could not check a message from ${slip.source}: ${err.message}`);
+          return { status: 'failed' };
+        }
         this.log.warn(`Could not read names from the slip: ${err.message}`);
         await this.approver?.notify?.(`⚠️ Couldn't read the names on a slip from ${slip.source} (${err.message}). Forwarding it anyway.`);
       }
@@ -122,7 +139,7 @@ export class Forwarder {
 
     slip.rule = findRule(this.config.rules, slip);
 
-    if (this.config.approval === 'telegram' && this.approver) {
+    if ((this.config.approval === 'telegram' || slip.rule?.approval) && this.approver?.ask) {
       const id = randomUUID().slice(0, 8);
       this.pending.set(id, { slip, hash });
       const preview = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone, recipient: this.config.recipients.map((r) => r.name).join(', ') });

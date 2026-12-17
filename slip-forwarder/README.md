@@ -23,7 +23,7 @@ A small agent that runs on your computer and passes on every payment slip you re
                                        └─▶ Telegram report to you: "sent to 4/4" (or what failed)
 ```
 
-* A **slip** is any photo/image or PDF that arrives from a source you chose. Text messages and other files are ignored.
+* A **slip** is any photo/image or PDF that arrives from a source you chose. When slip reading is on, **text messages** that report a payment (e.g. "100000 USD sent to Spirit Age Technology") count too; other chat messages are ignored, and messages that mention no amount or money word are never even sent to Claude.
 * **Caption:** **From** is the name of the group the slip was posted in, and **To** is the name of the recipient it's being sent to (as written in `recipients`, e.g. "Khata group").
 * **Reads the slip for you** (optional, on by default): Claude looks at each slip and pulls out the amount, date and reference number (and the names printed on it, available as `{slip_payer}` / `{slip_payee}`), e.g.
 
@@ -108,7 +108,7 @@ It then starts automatically when the computer boots. `pm2 logs slip-forwarder` 
 | `readSlips.apiKey` | Optional Anthropic API key. Leave empty to use `ANTHROPIC_API_KEY` or `ant auth login`. |
 | `readSlips.model` | Optional. Defaults to `claude-opus-5-5`. |
 | `recipients` | Who gets each slip. `channel` is `"whatsapp"` or `"telegram"`. For WhatsApp, `to` is a phone number with country code or `"group:<exact group name>"`. For Telegram, `to` is the numeric chat ID. |
-| `rules` | Fixed From/To names for particular slips. Each rule can have `group` (the group's name), `currency` (e.g. `"USDT"`, read off the slip or found in the sender's caption), `from` and `to`. The first rule that fits wins; slips that fit no rule use the group name and recipient name. Example: `{ "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }`. |
+| `rules` | Fixed From/To names for particular slips. Each rule can have `group` (the group's name), `currency` (e.g. `"USDT"`, read off the slip or found in the sender's caption), `from` and `to`. The first rule that fits wins; slips that fit no rule use the group name and recipient name. `from`/`to` can use fields such as `{slip_payee}` (the receiver named on the slip or message). Add `"approval": true` to have the bot ask you (Send / Skip) before slips matching that rule go out. Examples: `{ "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }` and `{ "group": "PP & KP", "currency": "USD", "from": "Prince", "to": "{slip_payee}", "approval": true }`. |
 | `approval` | `"auto"` sends immediately. `"telegram"` asks you first with Send/Skip buttons (needs the Telegram bot). |
 | `captionTemplate` | Text sent with each slip. Fields: `{payer}` (the group it was posted in), `{payee}` (the recipient's name from `recipients`), `{amount}`, `{slip_date}`, `{reference}`, `{slip_payer}`, `{slip_payee}` (read off the slip), `{caption}` (what the sender wrote), `{source}` (which chat it came from) and `{date}` (when it was forwarded). |
 | `timezone` | For `{date}`, e.g. `"Asia/Kolkata"`, `"Europe/London"`. Leave out to use the computer's time zone. |

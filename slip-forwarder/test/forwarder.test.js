@@ -105,7 +105,8 @@ test('WhatsApp: recognises images and PDFs, ignores other files', () => {
   assert.equal(extractSlipMedia({ documentMessage: { mimetype: 'application/pdf', fileName: 'a.pdf' } }).fileName, 'a.pdf');
   assert.equal(extractSlipMedia({ documentWithCaptionMessage: { message: { documentMessage: { mimetype: 'application/pdf', caption: 'c' } } } }).caption, 'c');
   assert.equal(extractSlipMedia({ documentMessage: { mimetype: 'application/zip' } }), null);
-  assert.equal(extractSlipMedia({ conversation: 'hi' }), null);
+  assert.equal(extractSlipMedia({ conversation: 'hi' }).kind, 'text');
+  assert.equal(extractSlipMedia({ stickerMessage: {} }), null);
 });
 
 const tgOnly = (extra = {}) => ({ recipients: [{ name: 'Khata', channel: 'telegram', to: -100 }], captionTemplate: 'From: {payer}\nTo: {payee}\nAmount: {amount}\n{caption}', ...extra });
@@ -175,4 +176,45 @@ test('rules: without slip reading, a "usdt" caption still triggers the rule', as
   const rules = [{ group: 'PP & KP', currency: 'USDT', from: 'Gurmeet ji', to: 'Prince' }];
   assert.ok(findRule(rules, { fromName: 'PP & KP', caption: 'USDT 500' }));
   assert.equal(findRule(rules, { fromName: 'PP & KP', caption: 'rent' }), undefined);
+});
+
+const ppRules = [
+  { group: 'PP & KP', currency: 'USDT', from: 'Gurmeet ji', to: 'Prince' },
+  { group: 'PP & KP', currency: 'USD', from: 'Prince', to: '{slip_payee}', approval: true },
+];
+const textSlip = (t) => ({ data: Buffer.from(t), mimetype: 'text/plain', fileName: 'm.txt', caption: '', source: 'g', fromName: 'PP & KP' });
+
+test('USD message in PP & KP: From Prince To the receiver named in it, after you tap Send', async () => {
+  const tg = recorder();
+  let askedId, askedText;
+  const approver = { ask: async (s, id, text) => { askedId = id; askedText = text; }, notify: async () => {} };
+  const extract = async () => ({ is_payment_slip: true, payer: '', payee: 'Spirit Age Technology', amount: '100000 USD', currency: 'USD', date: '', reference: '' });
+  const f = new Forwarder({ config: tgOnly({ rules: ppRules, captionTemplate: 'From: {payer}\nTo: {payee}\nAmount: {amount}' }), channels: { telegram: tg }, store: new Store(), approver, extract, logger: quiet });
+  const r = await f.receive(textSlip('100000 USD sent to Spirit Age Technology'));
+  assert.equal(r.status, 'awaiting-approval');
+  assert.match(askedText, /From: Prince\nTo: Spirit Age Technology/);
+  assert.equal(tg.calls.length, 0);
+  await f.decide(askedId, true);
+  assert.equal(tg.calls[0].caption, 'From: Prince\nTo: Spirit Age Technology\nAmount: 100000 USD\n\n📝 Message:\n100000 USD sent to Spirit Age Technology');
+});
+
+test('USDT slips still go Gurmeet ji -> Prince without approval', async () => {
+  const tg = recorder();
+  const extract = async () => ({ is_payment_slip: true, payer: '', payee: 'X', amount: '500 USDT', currency: 'USDT', date: '', reference: '' });
+  const f = new Forwarder({ config: tgOnly({ rules: ppRules, captionTemplate: 'From: {payer}\nTo: {payee}' }), channels: { telegram: tg }, store: new Store(), approver: { ask: async () => assert.fail('should not ask') }, extract, logger: quiet });
+  await f.receive({ ...slip(), fromName: 'PP & KP', caption: '' });
+  assert.equal(tg.calls[0].caption, 'From: Gurmeet ji\nTo: Prince');
+});
+
+test('ordinary chat messages are ignored, and never sent to Claude if they mention no money', async () => {
+  const tg = recorder();
+  let calls = 0;
+  const extract = async () => { calls++; return { is_payment_slip: false, payer: '', payee: '', amount: '', currency: '', date: '', reference: '' }; };
+  const f = new Forwarder({ config: tgOnly({ rules: ppRules }), channels: { telegram: tg }, store: new Store(), extract, logger: quiet });
+  assert.equal((await f.receive(textSlip('good morning'))).status, 'ignored');
+  assert.equal((await f.receive(textSlip('will make the payment of 500 tomorrow'))).status, 'not-a-slip');
+  assert.equal(calls, 1);
+  const noClaude = new Forwarder({ config: tgOnly(), channels: { telegram: tg }, store: new Store(), logger: quiet });
+  assert.equal((await noClaude.receive(textSlip('100 USD sent'))).status, 'ignored');
+  assert.equal(tg.calls.length, 0);
 });

@@ -5,7 +5,7 @@ const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
 const SCHEMA = {
   type: 'object',
   properties: {
-    is_payment_slip: { type: 'boolean', description: 'true if this is a payment receipt, transfer slip or deposit slip' },
+    is_payment_slip: { type: 'boolean', description: 'true if this is a payment receipt, transfer slip, deposit slip, or a message saying a specific payment has been sent/made' },
     payer: { type: 'string', description: 'Name of the person or business who sent/paid the money. Empty string if not shown.' },
     payee: { type: 'string', description: 'Name of the person or business who received the money. Empty string if not shown.' },
     amount: { type: 'string', description: 'Amount with currency as written, e.g. "₹12,500.00" or "1,000 USDT". Empty string if not shown.' },
@@ -18,7 +18,7 @@ const SCHEMA = {
 };
 
 const PROMPT =
-  'Read this payment slip and extract who paid (payer), who received the money (payee), the amount, ' +
+  'Read this payment slip (or chat message about a payment) and extract who paid (payer), who received the money (payee), the amount, ' +
   'the currency (e.g. INR, USDT), the payment date and the reference number / transaction hash. Copy names exactly as printed (bank slips often say ' +
   '"From"/"To", "Sender"/"Beneficiary", "Paid by"/"Paid to", or "Debited from"/"Credited to"). ' +
   'Use an empty string for anything that is not on the slip; never guess.';
@@ -37,6 +37,8 @@ export function createExtractor({ apiKey, model = 'claude-opus-5-5', client } = 
       fileBlock = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
     } else if (IMAGE_TYPES.includes(slip.mimetype)) {
       fileBlock = { type: 'image', source: { type: 'base64', media_type: slip.mimetype, data } };
+    } else if (slip.mimetype === 'text/plain') {
+      fileBlock = { type: 'text', text: `Chat message:\n"""\n${slip.data.toString('utf8')}\n"""` };
     } else {
       throw new Error(`can't read ${slip.mimetype} files`);
     }

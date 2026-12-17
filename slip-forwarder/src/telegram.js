@@ -29,6 +29,10 @@ export function createTelegram({ config, logger = console }) {
   }
 
   async function sendSlip(chatId, slip, caption, extra = {}) {
+    if (slip.mimetype === 'text/plain') {
+      await bot.api.sendMessage(chatId, (caption || slip.data.toString('utf8')).slice(0, 4096), extra);
+      return;
+    }
     const file = new InputFile(slip.data, slip.fileName);
     const opts = { caption: caption?.slice(0, 1024) || undefined, ...extra };
     if (slip.mimetype.startsWith('image/')) await bot.api.sendPhoto(chatId, file, opts);
@@ -85,6 +89,27 @@ export function createTelegram({ config, logger = console }) {
     const text = joined ? `➕ Added to "${chat.title}" (ID ${chat.id}). This group is ${role}.` : `➖ Removed from "${chat.title}" (ID ${chat.id}).`;
     logger.info(text);
     for (const o of owners) await bot.api.sendMessage(o, text).catch(() => {});
+  });
+
+  // Plain text messages (e.g. "100000 USD sent to Spirit Age Technology"). Claude decides if they are payments.
+  bot.on(['message:text', 'channel_post:text'], async (ctx) => {
+    const text = ctx.msg.text;
+    if (text.startsWith('/')) return;
+    const fromOwnerDm = ctx.chat.type === 'private' && owners.has(ctx.from?.id);
+    if (!fromOwnerDm && !isWatched(ctx.chat)) return;
+    const who = ctx.from ? [ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ') : '';
+    try {
+      await forwarder.receive({
+        data: Buffer.from(text, 'utf8'),
+        mimetype: 'text/plain',
+        fileName: `message-${ctx.msg.message_id}.txt`,
+        caption: '',
+        source: fromOwnerDm ? 'Telegram (from you)' : `Telegram group "${ctx.chat.title || ctx.chat.id}"${who ? ` (posted by ${who})` : ''}`,
+        fromName: fromOwnerDm ? 'You' : ctx.chat.title || String(ctx.chat.id),
+      });
+    } catch (err) {
+      logger.error(`Telegram message failed: ${err.message}`);
+    }
   });
 
   bot.on('callback_query:data', async (ctx) => {

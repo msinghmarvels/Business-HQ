@@ -19,6 +19,8 @@ export function extractSlipMedia(message) {
   if (content.imageMessage) {
     return { kind: 'image', mimetype: content.imageMessage.mimetype || 'image/jpeg', caption: content.imageMessage.caption || '' };
   }
+  const text = content.conversation || content.extendedTextMessage?.text;
+  if (text) return { kind: 'text', mimetype: 'text/plain', caption: '', text };
   const doc = content.documentMessage || content.documentWithCaptionMessage?.message?.documentMessage;
   if (doc) {
     const m = doc.mimetype || '';
@@ -109,7 +111,9 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
   async function send(to, slip, caption) {
     if (!open) throw new Error('WhatsApp is not connected right now');
     const jid = await resolveJid(to);
-    const content = slip.mimetype.startsWith('image/')
+    const content = slip.mimetype === 'text/plain'
+      ? { text: caption }
+      : slip.mimetype.startsWith('image/')
       ? { image: slip.data, caption, mimetype: slip.mimetype }
       : { document: slip.data, mimetype: slip.mimetype, fileName: slip.fileName, caption };
     const sent = await sock.sendMessage(jid, content);
@@ -134,8 +138,10 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
         const source = matchSource(msg.key, { selfIds, watchSelfChat: wa.watchSelfChat !== false, watchNumbers, watchGroups: watchGroupsMap, watchAllGroups: Boolean(wa.watchAllGroups), excludeGroups });
         if (!source) continue;
 
-        const data = await downloadMediaMessage(msg, 'buffer', {}, { logger: silent, reuploadRequest: sock.updateMediaMessage });
-        const ext = media.mimetype === 'application/pdf' ? 'pdf' : media.mimetype.split('/')[1] || 'jpg';
+        const data = media.kind === 'text'
+          ? Buffer.from(media.text, 'utf8')
+          : await downloadMediaMessage(msg, 'buffer', {}, { logger: silent, reuploadRequest: sock.updateMediaMessage });
+        const ext = media.kind === 'text' ? 'txt' : media.mimetype === 'application/pdf' ? 'pdf' : media.mimetype.split('/')[1] || 'jpg';
         await forwarder.receive({
           data,
           mimetype: media.mimetype,

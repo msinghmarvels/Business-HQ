@@ -27,7 +27,8 @@
   ],
 
   "rules": [
-    { "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }
+    { "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" },
+    { "group": "PP & KP", "currency": "USD", "from": "Prince", "to": "{slip_payee}", "approval": true }
   ],
 
   "approval": "auto",
