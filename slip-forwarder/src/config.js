@@ -1,6 +1,11 @@
-/** Returns a list of human-readable problems with config.json (empty when it is fine). */
+/**
+ * Returns a list of human-readable problems with config.json (empty when it is fine).
+ * Things you can only fill in once the bot is running (your chat ID, recipients) go in
+ * problems.setup instead, so the bot can still start and answer /id.
+ */
 export function validateConfig(c) {
   const p = [];
+  p.setup = [];
   const tg = c.telegram?.enabled;
   const wa = c.whatsapp?.enabled;
   if (!tg && !wa) p.push('enable at least one of telegram or whatsapp');
@@ -8,12 +13,12 @@ export function validateConfig(c) {
   if (tg) {
     if (!/^\d+:[\w-]{20,}$/.test(c.telegram.botToken || '')) p.push('telegram.botToken looks wrong (get it from @BotFather)');
     if (!Array.isArray(c.telegram.ownerIds) || !c.telegram.ownerIds.length) {
-      p.push('telegram.ownerIds needs your Telegram chat ID (send /id to your bot to find it)');
+      p.setup.push('telegram.ownerIds is empty: send /id to your bot and put the number in ownerIds');
     }
   }
 
   if (!Array.isArray(c.recipients) || !c.recipients.length) {
-    p.push('recipients is empty: add the people who should receive slips');
+    (tg ? p.setup : p).push('recipients is empty: add the khata group (send /id in the group to get its ID)');
   } else {
     c.recipients.forEach((r, i) => {
       const label = r.name || `recipients[${i}]`;

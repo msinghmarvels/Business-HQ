@@ -51,7 +51,7 @@ WhatsApp is connected as a **linked device of your own WhatsApp account** (like 
 2. **Get the code**: download this repository (or `git clone` it) and open a terminal in the `slip-forwarder` folder.
 3. **Install**: `npm install`
 4. **Create your config**: copy `config.example.json` to `config.json` and edit it (see below).
-5. **Start it**: `npm start`
+5. **Start it**: double-click `start.bat` (or run `npm start`)
    * WhatsApp: a QR code appears in the terminal. On your phone open **WhatsApp ▸ Settings ▸ Linked devices ▸ Link a device** and scan it. You only do this once; the login is saved in `data/whatsapp-auth/`. After connecting, the terminal lists your WhatsApp groups so you can copy their exact names into the config.
    * If the QR code doesn't display well, put your number in `"pairWithPhoneNumber"` (e.g. `"919876543210"`) and you'll get an 8-character code to type in on your phone instead.
 6. **Test it**: send a photo of a slip to yourself in WhatsApp's "Message yourself" chat, or to your Telegram bot. Every recipient should receive it and you'll get a report.

@@ -9,12 +9,15 @@ if (!existsSync(configPath)) {
   console.error(`No config found at ${configPath}. Copy config.example.json to config.json and fill it in.`);
   process.exit(1);
 }
-
 const config = JSON.parse(readFileSync(configPath, 'utf8'));
 const problems = validateConfig(config);
 if (problems.length) {
   console.error('Please fix config.json:\n' + problems.map((p) => `  - ${p}`).join('\n'));
   process.exit(1);
+}
+config.recipients ||= [];
+if (problems.setup.length) {
+  console.warn('\nSetup not finished yet. The bot will start so you can use /id:\n' + problems.setup.map((p) => `  - ${p}`).join('\n') + '\n');
 }
 
 const logger = {

@@ -77,7 +77,10 @@ test('caption template fills in fields', () => {
 });
 
 test('config validation catches common mistakes', () => {
-  assert.deepEqual(validateConfig({ whatsapp: { enabled: true }, recipients: [{ name: 'A', channel: 'whatsapp', to: '91' }] }), []);
+  assert.equal(validateConfig({ whatsapp: { enabled: true }, recipients: [{ name: 'A', channel: 'whatsapp', to: '91' }] }).length, 0);
+  const early = validateConfig({ telegram: { enabled: true, botToken: '123456:abcdefghijklmnopqrstuvwxyz' } });
+  assert.equal(early.length, 0);
+  assert.equal(early.setup.length, 2);
   const p = validateConfig({ whatsapp: { enabled: true }, recipients: [{ name: 'B', channel: 'telegram', to: '@bob' }] });
   assert.ok(p.some((x) => /telegram is not enabled/.test(x)));
   assert.ok(p.some((x) => /numeric chat ID/.test(x)));
