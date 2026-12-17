@@ -52,8 +52,10 @@ export function formatCaption(template, slip, { timezone, now = new Date(), reci
  * The currency comes from reading the slip; the sender's caption (e.g. "usdt") also counts.
  */
 export function findRule(rules = [], slip) {
-  const norm = (x) => String(x || '').trim().toLowerCase();
+  // Ignore case, spacing and invisible emoji joiners so names like "🐦‍🔥 send" match reliably.
+  const norm = (x) => String(x || '').normalize('NFC').replace(/[\u200d\ufe0f]/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
   return rules.find((r) => {
+    if (r.groupId !== undefined && Number(r.groupId) !== Number(slip.fromId)) return false;
     if (r.group && norm(r.group) !== norm(slip.fromName)) return false;
     if (r.currency) {
       const cur = norm(r.currency);

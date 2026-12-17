@@ -186,3 +186,12 @@ test('ordinary chat messages are ignored, and never sent to Claude if they menti
   assert.equal((await noClaude.receive(textSlip('100 USD sent'))).status, 'ignored');
   assert.equal(tg.calls.length, 0);
 });
+
+test('rules match emoji group names and group IDs', async () => {
+  const { findRule } = await import('../src/forwarder.js');
+  const rules = [{ group: '🐦‍🔥 🐦‍🔥 🐦‍🔥 send', currency: 'USDT', from: 'Gurmeet ji', to: 'Phoenix' }, { groupId: -42, from: 'A', to: 'B' }];
+  const d = { currency: 'USDT', amount: '10 USDT' };
+  assert.equal(findRule(rules, { fromName: '🐦🔥  🐦🔥 🐦🔥 Send', details: d })?.to, 'Phoenix');
+  assert.equal(findRule(rules, { fromName: 'whatever', fromId: -42 })?.to, 'B');
+  assert.equal(findRule(rules, { fromName: 'send', details: d }), undefined);
+});
