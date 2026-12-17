@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { Forwarder, formatCaption } from '../src/forwarder.js';
 import { Store } from '../src/store.js';
 import { validateConfig } from '../src/config.js';
-import { matchSource, extractSlipMedia } from '../src/whatsapp.js';
 
 const quiet = { info() {}, warn() {}, error() {} };
 const slip = (text = 'abc') => ({ data: Buffer.from(text), mimetype: 'image/jpeg', fileName: 's.jpg', caption: 'Rent Dec', source: 'test' });
@@ -17,6 +16,7 @@ const baseConfig = (extra = {}) => ({
   whatsappDelaySeconds: [0, 0],
   ...extra,
 });
+const tgOnly = (extra = {}) => ({ recipients: [{ name: 'Khata', channel: 'telegram', to: -100 }], captionTemplate: 'From: {payer}\nTo: {payee}\nAmount: {amount}\n{caption}', ...extra });
 const recorder = (fail) => {
   const calls = [];
   return { calls, send: async (to, s, caption) => { if (fail?.(to)) throw new Error('boom'); calls.push({ to, caption }); } };
@@ -77,40 +77,15 @@ test('caption template fills in fields', () => {
 });
 
 test('config validation catches common mistakes', () => {
-  assert.equal(validateConfig({ whatsapp: { enabled: true }, recipients: [{ name: 'A', channel: 'whatsapp', to: '91' }] }).length, 0);
+  const ok = { telegram: { enabled: true, botToken: '123456:abcdefghijklmnopqrstuvwxyz', ownerIds: [1] }, recipients: [{ name: 'A', channel: 'telegram', to: -100 }] };
+  assert.equal(validateConfig(ok).length, 0);
   const early = validateConfig({ telegram: { enabled: true, botToken: '123456:abcdefghijklmnopqrstuvwxyz' } });
   assert.equal(early.length, 0);
   assert.equal(early.setup.length, 2);
-  const p = validateConfig({ whatsapp: { enabled: true }, recipients: [{ name: 'B', channel: 'telegram', to: '@bob' }] });
-  assert.ok(p.some((x) => /telegram is not enabled/.test(x)));
+  const p = validateConfig({ ...ok, recipients: [{ name: 'B', channel: 'whatsapp', to: '91' }, { name: 'C', channel: 'telegram', to: '@bob' }] });
+  assert.ok(p.some((x) => /channel must be "telegram"/.test(x)));
   assert.ok(p.some((x) => /numeric chat ID/.test(x)));
 });
-
-const ctx = { selfIds: ['919000000000', '12345'], watchSelfChat: true, watchNumbers: ['919811111111'], watchGroups: new Map([['999@g.us', 'Office Payments']]) };
-
-test('WhatsApp: picks slips from watched people, groups and your self chat only', () => {
-  assert.match(matchSource({ remoteJid: '919811111111@s.whatsapp.net' }, ctx), /\+919811111111/);
-  assert.match(matchSource({ remoteJid: '777@lid', remoteJidAlt: '919811111111@s.whatsapp.net' }, ctx), /\+919811111111/);
-  assert.match(matchSource({ remoteJid: '999@g.us', participant: 'x@lid' }, ctx), /Office Payments/);
-  assert.match(matchSource({ remoteJid: '12345@lid', fromMe: true }, ctx), /Message yourself/);
-  assert.equal(matchSource({ remoteJid: '919811111111@s.whatsapp.net', fromMe: true }, ctx), null);
-  assert.equal(matchSource({ remoteJid: '918888888888@s.whatsapp.net' }, ctx), null);
-  assert.equal(matchSource({ remoteJid: '111@g.us' }, ctx), null);
-  assert.equal(matchSource({ remoteJid: '919000000000@s.whatsapp.net', fromMe: true }, { ...ctx, watchSelfChat: false }), null);
-});
-
-test('WhatsApp: recognises images and PDFs, ignores other files', () => {
-  assert.equal(extractSlipMedia({ imageMessage: { mimetype: 'image/jpeg', caption: 'x' } }).kind, 'image');
-  assert.equal(extractSlipMedia({ ephemeralMessage: { message: { imageMessage: { mimetype: 'image/jpeg' } } } }).kind, 'image');
-  assert.equal(extractSlipMedia({ documentMessage: { mimetype: 'application/pdf', fileName: 'a.pdf' } }).fileName, 'a.pdf');
-  assert.equal(extractSlipMedia({ documentWithCaptionMessage: { message: { documentMessage: { mimetype: 'application/pdf', caption: 'c' } } } }).caption, 'c');
-  assert.equal(extractSlipMedia({ documentMessage: { mimetype: 'application/zip' } }), null);
-  assert.equal(extractSlipMedia({ conversation: 'hi' }).kind, 'text');
-  assert.equal(extractSlipMedia({ stickerMessage: {} }), null);
-});
-
-const tgOnly = (extra = {}) => ({ recipients: [{ name: 'Khata', channel: 'telegram', to: -100 }], captionTemplate: 'From: {payer}\nTo: {payee}\nAmount: {amount}\n{caption}', ...extra });
-
 test('From is the group the slip came from, To is the recipient', async () => {
   const tg = recorder();
   const extract = async () => ({ is_payment_slip: true, payer: 'Printed Payer', payee: 'Printed Payee', amount: '₹12,500', date: '', reference: '' });
@@ -147,13 +122,6 @@ test('extractor sends the image to Claude and parses the answer', async () => {
   const pdf = await createExtractor({ client })({ data: Buffer.from('x'), mimetype: 'application/pdf' });
   assert.equal(req.messages[0].content[0].type, 'document');
   assert.ok(pdf);
-});
-
-test('WhatsApp watchAllGroups: every group counts except the ones we send to', () => {
-  const c = { ...ctx, watchAllGroups: true, excludeGroups: new Set(['khata@g.us']) };
-  assert.match(matchSource({ remoteJid: 'any@g.us' }, c), /WhatsApp group/);
-  assert.equal(matchSource({ remoteJid: 'khata@g.us' }, c), null);
-  assert.equal(matchSource({ remoteJid: '918888888888@s.whatsapp.net' }, c), null);
 });
 
 test('rules: a USDT slip in "PP & KP" is From Gurmeet ji To Prince; other slips keep the defaults', async () => {

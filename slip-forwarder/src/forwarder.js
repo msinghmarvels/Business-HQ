@@ -83,7 +83,7 @@ export class Forwarder {
   /**
    * @param {object} opts
    * @param {object} opts.config     parsed config.json
-   * @param {Record<string, Channel>} opts.channels  e.g. { whatsapp, telegram }
+   * @param {Record<string, Channel>} opts.channels  e.g. { telegram }
    * @param {import('./store.js').Store} opts.store
    * @param {object} [opts.approver] has ask(slip, id, summary) and notify(text); used when approval = "telegram"
    * @param {(slip: Slip) => Promise<object>} [opts.extract]  reads payer/payee/amount from the slip
@@ -165,20 +165,13 @@ export class Forwarder {
   }
 
   async deliver(slip, hash = hashSlip(slip)) {
-    const [minDelay, maxDelay] = this.config.whatsappDelaySeconds || [2, 5];
     const results = [];
-    let firstWhatsApp = true;
 
     for (const r of this.config.recipients) {
       const channel = this.channels[r.channel];
       if (!channel) {
         results.push({ name: r.name, ok: false, error: `${r.channel} is not enabled` });
         continue;
-      }
-      if (r.channel === 'whatsapp') {
-        // Space WhatsApp sends out so the account does not look like a bulk sender.
-        if (!firstWhatsApp) await this.sleep((minDelay + Math.random() * (maxDelay - minDelay)) * 1000);
-        firstWhatsApp = false;
       }
       try {
         const caption = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone, recipient: r.name });

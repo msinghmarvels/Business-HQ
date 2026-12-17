@@ -1,19 +1,11 @@
 {
-  "_help": "Copy this file to config.json and fill it in. See README.md for every option.",
+  "_help": "See README.md for every option.",
 
   "telegram": {
     "enabled": true,
     "botToken": "123456789:PASTE-YOUR-BOT-TOKEN-FROM-BOTFATHER",
     "ownerIds": [111111111],
     "watchAllGroups": true,
-    "watchChats": []
-  },
-
-  "whatsapp": {
-    "enabled": true,
-    "pairWithPhoneNumber": "",
-    "watchSelfChat": true,
-    "watchAllGroups": false,
     "watchChats": []
   },
 
@@ -33,6 +25,5 @@
 
   "approval": "auto",
   "captionTemplate": "💸 Payment slip\nFrom: {payer}\nTo: {payee}\nAmount: {amount}\nDate: {slip_date}\nRef: {reference}\n{caption}",
-  "skipDuplicates": true,
-  "whatsappDelaySeconds": [2, 5]
+  "skipDuplicates": true
 }

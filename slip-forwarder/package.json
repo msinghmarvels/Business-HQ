@@ -1,7 +1,7 @@
 {
   "name": "slip-forwarder",
   "version": "1.0.0",
-  "description": "Forwards payment slips you receive to a list of people on WhatsApp and/or Telegram.",
+  "description": "Telegram bot that forwards payment slips from your groups to the khata group.",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
@@ -15,9 +15,6 @@
   "private": true,
   "dependencies": {
     "@anthropic-ai/sdk": "^1.22.0",
-    "baileys": "^7.2.3",
-    "grammy": "^1.48.0",
-    "pino": "^10.0.0",
-    "qrcode-terminal": "^0.12.0"
+    "grammy": "^1.48.0"
   }
 }

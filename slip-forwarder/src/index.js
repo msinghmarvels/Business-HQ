@@ -45,12 +45,6 @@ if (config.telegram?.enabled) {
   channels.telegram = telegram.channel;
   services.push(telegram);
 }
-if (config.whatsapp?.enabled) {
-  const { createWhatsApp } = await import('./whatsapp.js');
-  const whatsapp = createWhatsApp({ config, logger });
-  channels.whatsapp = whatsapp.channel;
-  services.push(whatsapp);
-}
 
 let extract;
 if (config.readSlips?.enabled) {
