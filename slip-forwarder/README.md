@@ -8,7 +8,7 @@ A Telegram bot that runs on your PC. Add it to the groups where payment slips ge
 * **Picks up photos, PDFs and payment messages.** A text message counts when it reports a payment, for example "100000 USD sent to Spirit Age Technology". Ordinary chat is ignored, and messages that mention no amount or money word are never even sent to Claude.
 * **Reads each slip with Claude** (optional, `readSlips`). It pulls out the amount, currency, date, reference and the names printed on the slip. Pictures that aren't payment slips are skipped, unless they're captioned "slip".
 * **Captions.** By default **From** is the group the slip was posted in and **To** is the recipient's name. `rules` can change this. For example:
-  * a USDT slip in PP & KP is *From: Gurmeet ji, To: Prince*
+  * a USDT slip in PP & KP is *From: Gurmeet ji, To: KS via Prince*
   * a USD payment in PP & KP is *From: Prince, To: (receiver named on the slip)*, and waits for your ✅ Send / ✖️ Skip
 * **Never sends the same file twice**, and sends you a private report after each forward.
 
