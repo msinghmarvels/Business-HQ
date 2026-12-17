@@ -68,7 +68,8 @@ export function createTelegram({ config, logger = console }) {
       const source = fromOwnerDm
         ? `Telegram (from you${msg.forward_origin ? ', forwarded' : ''})`
         : `Telegram group "${ctx.chat.title || ctx.chat.id}"${ctx.from ? ` (posted by ${[ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ')})` : ''}`;
-      await forwarder.receive({ data, mimetype, fileName, caption: msg.caption || '', source });
+      const fromName = fromOwnerDm ? 'You' : ctx.chat.title || String(ctx.chat.id);
+      await forwarder.receive({ data, mimetype, fileName, caption: msg.caption || '', source, fromName });
     } catch (err) {
       logger.error(`Telegram slip failed: ${err.message}`);
       if (fromOwnerDm) await ctx.reply(`Could not process that slip: ${err.message}`);

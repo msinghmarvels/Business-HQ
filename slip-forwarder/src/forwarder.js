@@ -16,7 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
  * @property {(to: string|number, slip: Slip, caption: string) => Promise<void>} send
  */
 
-export function formatCaption(template, slip, { timezone, now = new Date() } = {}) {
+export function formatCaption(template, slip, { timezone, now = new Date(), recipient = '' } = {}) {
   const date = now.toLocaleString('en-GB', {
     timeZone: timezone || undefined,
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
@@ -27,8 +27,11 @@ export function formatCaption(template, slip, { timezone, now = new Date() } = {
     date,
     caption: slip.caption || '',
     source: slip.source || '',
-    payer: d.payer || unknown,
-    payee: d.payee || unknown,
+    // From = the group the slip was posted in; To = the group/person it is being sent to.
+    payer: slip.fromName || slip.source || '',
+    payee: recipient,
+    slip_payer: d.payer || unknown,
+    slip_payee: d.payee || unknown,
     amount: d.amount || unknown,
     slip_date: d.date || unknown,
     reference: d.reference || unknown,
@@ -101,7 +104,7 @@ export class Forwarder {
     if (this.config.approval === 'telegram' && this.approver) {
       const id = randomUUID().slice(0, 8);
       this.pending.set(id, { slip, hash });
-      const preview = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone });
+      const preview = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone, recipient: this.config.recipients.map((r) => r.name).join(', ') });
       await this.approver.ask(slip, id, `New slip from ${slip.source}.\n\n${preview}\n\nSend to: ${this.recipientSummary()}?`);
       return { status: 'awaiting-approval', id };
     }
@@ -119,7 +122,6 @@ export class Forwarder {
   }
 
   async deliver(slip, hash = hashSlip(slip)) {
-    const caption = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone });
     const [minDelay, maxDelay] = this.config.whatsappDelaySeconds || [2, 5];
     const results = [];
     let firstWhatsApp = true;
@@ -136,6 +138,7 @@ export class Forwarder {
         firstWhatsApp = false;
       }
       try {
+        const caption = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone, recipient: r.name });
         await channel.send(r.to, slip, caption);
         results.push({ name: r.name, ok: true });
       } catch (err) {

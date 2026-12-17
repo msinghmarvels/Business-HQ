@@ -107,19 +107,19 @@ test('WhatsApp: recognises images and PDFs, ignores other files', () => {
 
 const tgOnly = (extra = {}) => ({ recipients: [{ name: 'Khata', channel: 'telegram', to: -100 }], captionTemplate: 'From: {payer}\nTo: {payee}\nAmount: {amount}\n{caption}', ...extra });
 
-test('caption carries payer and payee read from the slip', async () => {
+test('From is the group the slip came from, To is the recipient', async () => {
   const tg = recorder();
-  const extract = async () => ({ is_payment_slip: true, payer: 'Manpreet Singh', payee: 'Sharma Traders', amount: '₹12,500', date: '', reference: '' });
+  const extract = async () => ({ is_payment_slip: true, payer: 'Printed Payer', payee: 'Printed Payee', amount: '₹12,500', date: '', reference: '' });
   const f = new Forwarder({ config: tgOnly(), channels: { telegram: tg }, store: new Store(), extract, logger: quiet });
-  await f.receive({ ...slip(), caption: '' });
-  assert.equal(tg.calls[0].caption, 'From: Manpreet Singh\nTo: Sharma Traders\nAmount: ₹12,500');
+  await f.receive({ ...slip(), caption: '', fromName: 'Sharma Traders' });
+  assert.equal(tg.calls[0].caption, 'From: Sharma Traders\nTo: Khata\nAmount: ₹12,500');
 });
 
 test('if the slip cannot be read it is still forwarded, and you are told', async () => {
   const tg = recorder(), notes = [];
   const f = new Forwarder({ config: tgOnly(), channels: { telegram: tg }, store: new Store(), extract: async () => { throw new Error('no key'); }, approver: { notify: async (t) => notes.push(t) }, logger: quiet });
   await f.receive(slip());
-  assert.match(tg.calls[0].caption, /From: not read/);
+  assert.match(tg.calls[0].caption, /Amount: not read/);
   assert.match(notes[0], /Couldn't read the names/);
 });
 

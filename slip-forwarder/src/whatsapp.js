@@ -142,6 +142,9 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
           fileName: media.fileName || `slip-${msg.key.id}.${ext}`,
           caption: media.caption,
           source: msg.pushName && !msg.key.fromMe ? `${source} (${msg.pushName})` : source,
+          fromName: msg.key.remoteJid?.endsWith('@g.us')
+            ? watchGroupsMap.get(msg.key.remoteJid) || msg.key.remoteJid
+            : msg.key.fromMe ? 'You' : msg.pushName || source,
         });
       } catch (err) {
         logger.error(`WhatsApp slip failed: ${err.message}`);

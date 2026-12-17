@@ -6,7 +6,7 @@ A small agent that runs on your computer and passes on every payment slip you re
 
 1. Create the Telegram bot (below) and in **@BotFather** send `/setprivacy` ▸ pick your bot ▸ **Disable**. Without this, Telegram only shows the bot commands, not the photos posted in a group.
 2. Add the bot to the **khata** group, send `/id` there, and put that ID in `recipients`.
-3. Keep `"watchAllGroups": true` under `telegram`. Now add the bot to each sender's and receiver's group. Every payment slip posted in any of those groups is read and posted to khata automatically, with who paid, who received, and the amount. The khata group itself is never watched, so nothing loops.
+3. Keep `"watchAllGroups": true` under `telegram`. Now add the bot to each sender's and receiver's group. Every payment slip posted in any of those groups is posted to khata automatically, with "From" set to the group it came from, "To" set to the recipient's name, and the amount. The khata group itself is never watched, so nothing loops.
 4. Each time the bot is added to a group it messages you the group's name and whether it's being watched.
 
 (On WhatsApp the "agent" is your own number, so it watches groups you're already in. Set `whatsapp.watchAllGroups` to `true` to do the same there, or list specific groups in `whatsapp.watchChats`.)
@@ -24,12 +24,13 @@ A small agent that runs on your computer and passes on every payment slip you re
 ```
 
 * A **slip** is any photo/image or PDF that arrives from a source you chose. Text messages and other files are ignored.
-* **Reads the slip for you** (optional, on by default): Claude looks at each slip and pulls out who **paid** (sender), who **received** the money, the amount, date and reference number, and puts them in the caption, e.g.
+* **Caption:** **From** is the name of the group the slip was posted in, and **To** is the name of the recipient it's being sent to (as written in `recipients`, e.g. "Khata group").
+* **Reads the slip for you** (optional, on by default): Claude looks at each slip and pulls out the amount, date and reference number (and the names printed on it, available as `{slip_payer}` / `{slip_payee}`), e.g.
 
   ```
   💸 Payment slip
-  From: Manpreet Singh
-  To: Sharma Traders
+  From: Sharma Traders group
+  To: Khata group
   Amount: ₹12,500.00
   Date: 17 Dec 2026
   Ref: UTR 4029xxxxxx
@@ -108,7 +109,7 @@ It then starts automatically when the computer boots. `pm2 logs slip-forwarder` 
 | `readSlips.model` | Optional. Defaults to `claude-opus-5-5`. |
 | `recipients` | Who gets each slip. `channel` is `"whatsapp"` or `"telegram"`. For WhatsApp, `to` is a phone number with country code or `"group:<exact group name>"`. For Telegram, `to` is the numeric chat ID. |
 | `approval` | `"auto"` sends immediately. `"telegram"` asks you first with Send/Skip buttons (needs the Telegram bot). |
-| `captionTemplate` | Text sent with each slip. Fields: `{payer}`, `{payee}`, `{amount}`, `{slip_date}`, `{reference}` (read off the slip), `{caption}` (what the sender wrote), `{source}` (which chat it came from) and `{date}` (when it was forwarded). |
+| `captionTemplate` | Text sent with each slip. Fields: `{payer}` (the group it was posted in), `{payee}` (the recipient's name from `recipients`), `{amount}`, `{slip_date}`, `{reference}`, `{slip_payer}`, `{slip_payee}` (read off the slip), `{caption}` (what the sender wrote), `{source}` (which chat it came from) and `{date}` (when it was forwarded). |
 | `timezone` | For `{date}`, e.g. `"Asia/Kolkata"`, `"Europe/London"`. Leave out to use the computer's time zone. |
 | `skipDuplicates` | `true` (default) never sends the same file twice. |
 | `whatsappDelaySeconds` | Random pause between WhatsApp sends, `[min, max]`. |
