@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync, mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Forwarder } from './forwarder.js';
 import { Store } from './store.js';
@@ -20,11 +20,20 @@ if (problems.setup.length) {
   console.warn('\nSetup not finished yet. The bot will start so you can use /id:\n' + problems.setup.map((p) => `  - ${p}`).join('\n') + '\n');
 }
 
-const logger = {
-  info: (...a) => console.log(new Date().toLocaleTimeString(), ...a),
-  warn: (...a) => console.warn(new Date().toLocaleTimeString(), ...a),
-  error: (...a) => console.error(new Date().toLocaleTimeString(), ...a),
+// Everything shown in the window is also written to data/forwarder.log, to help with troubleshooting.
+mkdirSync(resolve('data'), { recursive: true });
+const logFile = resolve('data/forwarder.log');
+const toFile = (level, a) => {
+  try {
+    appendFileSync(logFile, `${new Date().toISOString()} ${level} ${a.map((x) => (x instanceof Error ? x.stack : String(x))).join(' ')}\n`);
+  } catch {}
 };
+const logger = {
+  info: (...a) => (console.log(new Date().toLocaleTimeString(), ...a), toFile('INFO', a)),
+  warn: (...a) => (console.warn(new Date().toLocaleTimeString(), ...a), toFile('WARN', a)),
+  error: (...a) => (console.error(new Date().toLocaleTimeString(), ...a), toFile('ERROR', a)),
+};
+logger.info(`Started. readSlips=${Boolean(config.readSlips?.enabled)} rules=${(config.rules || []).length} recipients=${config.recipients.length}`);
 
 const channels = {};
 const services = [];

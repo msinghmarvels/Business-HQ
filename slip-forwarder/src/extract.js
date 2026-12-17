@@ -43,14 +43,24 @@ export function createExtractor({ apiKey, model = 'claude-opus-5-5', client } = 
       throw new Error(`can't read ${slip.mimetype} files`);
     }
 
-    const response = await anthropic.beta.messages.create({
+    let response;
+    try {
+      response = await anthropic.beta.messages.create({
       model,
       max_tokens: 4000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
       messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: PROMPT + (slip.caption ? `\nSender's note: ${slip.caption}` : '') }] }],
-    });
+      });
+    } catch (err) {
+      if (err instanceof Anthropic.AuthenticationError) throw new Error('the Claude API key is wrong (check readSlips.apiKey)');
+      if (err instanceof Anthropic.PermissionDeniedError) throw new Error(`the Claude API key isn't allowed to do this: ${err.message}`);
+      if (err instanceof Anthropic.RateLimitError) throw new Error('Claude API rate limit reached, try again in a minute');
+      if (err instanceof Anthropic.BadRequestError && /credit/i.test(err.message)) throw new Error('your Claude API account has no credit left (add some under Billing)');
+      if (err instanceof Anthropic.APIError) throw new Error(`Claude API error ${err.status ?? ''}: ${err.message}`);
+      throw err;
+    }
 
     if (response.stop_reason === 'refusal') throw new Error('Claude declined to read this slip');
     if (response.stop_reason === 'max_tokens') throw new Error('reading the slip was cut off');

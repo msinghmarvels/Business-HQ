@@ -130,6 +130,11 @@ export class Forwarder {
       } catch (err) {
         if (isText(slip)) {
           this.log.warn(`Could not check a message from ${slip.source}: ${err.message}`);
+          // Tell the owner, but at most every 10 minutes so a broken key doesn't flood them.
+          if (!this.lastTextWarn || Date.now() - this.lastTextWarn > 10 * 60 * 1000) {
+            this.lastTextWarn = Date.now();
+            await this.approver?.notify?.(`⚠️ Couldn't check a message from ${slip.source} with Claude: ${err.message}`);
+          }
           return { status: 'failed' };
         }
         this.log.warn(`Could not read names from the slip: ${err.message}`);
