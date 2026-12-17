@@ -14,6 +14,11 @@ export function createTelegram({ config, logger = console }) {
   const bot = new Bot(tg.botToken);
   const owners = new Set((tg.ownerIds || []).map(Number));
   const watched = new Set((tg.watchChats || []).map(Number));
+  // Groups we send to (e.g. khata) are never treated as sources, so slips don't loop back.
+  const recipientChats = new Set(config.recipients.filter((r) => r.channel === 'telegram').map((r) => Number(r.to)));
+  const isWatched = (chat) =>
+    !recipientChats.has(chat.id) &&
+    (watched.has(chat.id) || (tg.watchAllGroups && ['group', 'supergroup'].includes(chat.type)));
   let forwarder;
 
   async function download(fileId) {
@@ -42,7 +47,7 @@ export function createTelegram({ config, logger = console }) {
   bot.on(['message:photo', 'message:document', 'channel_post:photo', 'channel_post:document'], async (ctx) => {
     const msg = ctx.msg;
     const fromOwnerDm = ctx.chat.type === 'private' && owners.has(ctx.from?.id);
-    const fromWatched = watched.has(ctx.chat.id);
+    const fromWatched = isWatched(ctx.chat);
     if (!fromOwnerDm && !fromWatched) return;
 
     let fileId, mimetype, fileName;
@@ -62,12 +67,23 @@ export function createTelegram({ config, logger = console }) {
       const data = await download(fileId);
       const source = fromOwnerDm
         ? `Telegram (from you${msg.forward_origin ? ', forwarded' : ''})`
-        : `Telegram chat "${ctx.chat.title || ctx.chat.id}"`;
+        : `Telegram group "${ctx.chat.title || ctx.chat.id}"${ctx.from ? ` (posted by ${[ctx.from.first_name, ctx.from.last_name].filter(Boolean).join(' ')})` : ''}`;
       await forwarder.receive({ data, mimetype, fileName, caption: msg.caption || '', source });
     } catch (err) {
       logger.error(`Telegram slip failed: ${err.message}`);
       if (fromOwnerDm) await ctx.reply(`Could not process that slip: ${err.message}`);
     }
+  });
+
+  // Tell the owner when the bot joins or leaves a group, with the group's ID.
+  bot.on('my_chat_member', async (ctx) => {
+    const { chat, new_chat_member: m } = ctx.myChatMember;
+    if (chat.type === 'private') return;
+    const joined = ['member', 'administrator'].includes(m.status);
+    const role = recipientChats.has(chat.id) ? 'a recipient (slips are sent here)' : isWatched(chat) ? 'watched: slips posted here will be forwarded' : 'not watched (add its ID to telegram.watchChats, or turn on watchAllGroups)';
+    const text = joined ? `➕ Added to "${chat.title}" (ID ${chat.id}). This group is ${role}.` : `➖ Removed from "${chat.title}" (ID ${chat.id}).`;
+    logger.info(text);
+    for (const o of owners) await bot.api.sendMessage(o, text).catch(() => {});
   });
 
   bot.on('callback_query:data', async (ctx) => {
@@ -101,7 +117,10 @@ export function createTelegram({ config, logger = console }) {
       forwarder = fwd;
       const me = await bot.api.getMe();
       logger.info(`Telegram bot @${me.username} is running.`);
-      bot.start({ allowed_updates: ['message', 'channel_post', 'callback_query'] });
+      if (tg.watchAllGroups && !me.can_read_all_group_messages) {
+        logger.warn('Telegram: the bot cannot see group messages yet. In @BotFather send /setprivacy, pick your bot, choose Disable, then remove and re-add the bot to each group.');
+      }
+      bot.start({ allowed_updates: ['message', 'channel_post', 'callback_query', 'my_chat_member'] });
     },
 
     stop: () => bot.stop(),

@@ -5,6 +5,7 @@
     "enabled": true,
     "botToken": "123456789:PASTE-YOUR-BOT-TOKEN-FROM-BOTFATHER",
     "ownerIds": [111111111],
+    "watchAllGroups": true,
     "watchChats": []
   },
 
@@ -12,6 +13,7 @@
     "enabled": true,
     "pairWithPhoneNumber": "",
     "watchSelfChat": true,
+    "watchAllGroups": false,
     "watchChats": []
   },
 

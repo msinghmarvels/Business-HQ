@@ -144,3 +144,10 @@ test('extractor sends the image to Claude and parses the answer', async () => {
   assert.equal(req.messages[0].content[0].type, 'document');
   assert.ok(pdf);
 });
+
+test('WhatsApp watchAllGroups: every group counts except the ones we send to', () => {
+  const c = { ...ctx, watchAllGroups: true, excludeGroups: new Set(['khata@g.us']) };
+  assert.match(matchSource({ remoteJid: 'any@g.us' }, c), /WhatsApp group/);
+  assert.equal(matchSource({ remoteJid: 'khata@g.us' }, c), null);
+  assert.equal(matchSource({ remoteJid: '918888888888@s.whatsapp.net' }, c), null);
+});

@@ -2,6 +2,15 @@
 
 A small agent that runs on your computer and passes on every payment slip you receive to a list of people on **WhatsApp** and/or **Telegram**.
 
+## The usual setup: bot in the sender/receiver groups, slips go to khata
+
+1. Create the Telegram bot (below) and in **@BotFather** send `/setprivacy` ▸ pick your bot ▸ **Disable**. Without this, Telegram only shows the bot commands, not the photos posted in a group.
+2. Add the bot to the **khata** group, send `/id` there, and put that ID in `recipients`.
+3. Keep `"watchAllGroups": true` under `telegram`. Now add the bot to each sender's and receiver's group. Every payment slip posted in any of those groups is read and posted to khata automatically, with who paid, who received, and the amount. The khata group itself is never watched, so nothing loops.
+4. Each time the bot is added to a group it messages you the group's name and whether it's being watched.
+
+(On WhatsApp the "agent" is your own number, so it watches groups you're already in. Set `whatsapp.watchAllGroups` to `true` to do the same there, or list specific groups in `whatsapp.watchChats`.)
+
 ## How it works
 
 ```
@@ -87,10 +96,12 @@ It then starts automatically when the computer boots. `pm2 logs slip-forwarder` 
 | `telegram.enabled` | Turn the Telegram bot on/off. |
 | `telegram.botToken` | Token from @BotFather. |
 | `telegram.ownerIds` | Your Telegram chat ID(s). Slips you send the bot are forwarded; reports and approvals come to you. |
+| `telegram.watchAllGroups` | `true`: every group the bot is in is a source, except groups in `recipients`. Needs privacy mode disabled in @BotFather. |
 | `telegram.watchChats` | Telegram group/channel IDs (the bot must be a member) where any posted slip is forwarded. |
 | `whatsapp.enabled` | Turn WhatsApp on/off. |
 | `whatsapp.pairWithPhoneNumber` | Optional. Link with a code instead of a QR. |
 | `whatsapp.watchSelfChat` | `true`: slips you post in "Message yourself" are forwarded. Handy for forwarding anything by hand. |
+| `whatsapp.watchAllGroups` | `true`: every WhatsApp group you're in is a source, except groups in `recipients`. Non-slip pictures are skipped when `readSlips` is on. |
 | `whatsapp.watchChats` | Where slips arrive from automatically: phone numbers with country code (`"919876543210"`) and/or groups (`"group:Office Payments"`). Slips from anyone else are ignored. |
 | `readSlips.enabled` | Read payer, payee, amount, date and reference off each slip with Claude. |
 | `readSlips.apiKey` | Optional Anthropic API key. Leave empty to use `ANTHROPIC_API_KEY` or `ant auth login`. |

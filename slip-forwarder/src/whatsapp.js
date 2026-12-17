@@ -39,7 +39,7 @@ export function extractSlipMedia(message) {
  * @param {Map<string,string>} ctx.watchGroups  group JID -> label
  * @returns {string|null} a label describing the source, or null to ignore
  */
-export function matchSource(key, { selfIds, watchSelfChat, watchNumbers, watchGroups }) {
+export function matchSource(key, { selfIds, watchSelfChat, watchNumbers, watchGroups, watchAllGroups = false, excludeGroups = new Set() }) {
   const chat = key.remoteJid || '';
   const chatIds = [chat, key.remoteJidAlt].filter(Boolean).map(userPart);
 
@@ -48,7 +48,11 @@ export function matchSource(key, { selfIds, watchSelfChat, watchNumbers, watchGr
     if (watchSelfChat && chatIds.some((id) => selfIds.includes(id))) return 'WhatsApp (your "Message yourself" chat)';
     return null;
   }
-  if (chat.endsWith('@g.us')) return watchGroups.has(chat) ? `WhatsApp group "${watchGroups.get(chat)}"` : null;
+  if (chat.endsWith('@g.us')) {
+    if (excludeGroups.has(chat)) return null;
+    if (watchGroups.has(chat)) return `WhatsApp group "${watchGroups.get(chat)}"`;
+    return watchAllGroups ? `WhatsApp group "${watchGroups.get(chat) || chat}"` : null;
+  }
   const hit = chatIds.find((id) => watchNumbers.includes(id));
   return hit ? `WhatsApp +${hit}` : null;
 }
@@ -113,6 +117,7 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
   }
 
   let watchGroupsMap = new Map();
+  let excludeGroups = new Set();
 
   async function onMessages({ messages, type }) {
     for (const msg of messages) {
@@ -126,7 +131,7 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
         if (!media) continue;
 
         const selfIds = [sock.user?.id, sock.user?.lid].filter(Boolean).map(userPart);
-        const source = matchSource(msg.key, { selfIds, watchSelfChat: wa.watchSelfChat !== false, watchNumbers, watchGroups: watchGroupsMap });
+        const source = matchSource(msg.key, { selfIds, watchSelfChat: wa.watchSelfChat !== false, watchNumbers, watchGroups: watchGroupsMap, watchAllGroups: Boolean(wa.watchAllGroups), excludeGroups });
         if (!source) continue;
 
         const data = await downloadMediaMessage(msg, 'buffer', {}, { logger: silent, reuploadRequest: sock.updateMediaMessage });
@@ -178,6 +183,11 @@ export function createWhatsApp({ config, logger = console, authDir = 'data/whats
         try {
           watchGroupsMap = await watchedGroups();
           const list = await groups();
+          if (wa.watchAllGroups) for (const g of list) if (!watchGroupsMap.has(g.id)) watchGroupsMap.set(g.id, g.subject);
+          excludeGroups = new Set();
+          for (const r of config.recipients.filter((x) => x.channel === 'whatsapp' && (String(x.to).startsWith('group:') || String(x.to).endsWith('@g.us')))) {
+            try { const jid = await resolveJid(r.to); if (jid.endsWith('@g.us')) excludeGroups.add(jid); } catch {}
+          }
           if (list.length) logger.info('Your WhatsApp groups (use "group:<name>" in config.json):\n' + list.map((g) => `  - ${g.subject}`).join('\n'));
         } catch (e) {
           logger.warn(`Could not load WhatsApp groups: ${e.message}`);
