@@ -36,6 +36,7 @@ A Telegram bot that runs on your PC. Add it to the groups where payment slips ge
 | `rules` | Fixed From/To names. Each rule can have `group` (the group's name), `currency` (e.g. `"USDT"`, `"USD"`, read off the slip or found in the caption), `from`, `to` and `"approval": true`. `from`/`to` can use `{slip_payee}` / `{slip_payer}` (names printed on the slip). The first rule that fits wins. |
 | `approval` | `"auto"` sends immediately; `"telegram"` asks you before every slip. Rules can ask for approval on their own. |
 | `captionTemplate` | Fields: `{payer}`, `{payee}`, `{amount}`, `{slip_date}`, `{reference}`, `{slip_payer}`, `{slip_payee}`, `{caption}`, `{source}`, `{date}`. |
+| `sendSlipFile` | `true` (default) sends the photo/PDF with the caption. `false` sends only the caption as a text message. Your approval previews still show the photo. |
 | `skipDuplicates` | `true` (default) never sends the same file twice. |
 
 ## Files it creates

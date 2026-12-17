@@ -127,7 +127,13 @@ export function createTelegram({ config, logger = console }) {
   bot.catch((err) => logger.error(`Telegram error: ${err.message}`));
 
   return {
-    channel: { send: (to, slip, caption) => sendSlip(Number(to), slip, caption) },
+    channel: {
+      // With "sendSlipFile": false, recipients get only the caption text (From/To/amount…), not the photo or PDF.
+      send: (to, slip, caption) =>
+        config.sendSlipFile === false
+          ? bot.api.sendMessage(Number(to), (caption || '(no details)').slice(0, 4096))
+          : sendSlip(Number(to), slip, caption),
+    },
 
     approver: {
       async ask(slip, id, summary) {

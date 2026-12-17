@@ -25,5 +25,6 @@
 
   "approval": "auto",
   "captionTemplate": "💸 Payment slip\nFrom: {payer}\nTo: {payee}\nAmount: {amount}\nDate: {slip_date}\nRef: {reference}\n{caption}",
+  "sendSlipFile": false,
   "skipDuplicates": true
 }
