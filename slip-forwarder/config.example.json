@@ -1,0 +1,29 @@
+{
+  "_help": "Copy this file to config.json and fill it in. See README.md for every option.",
+
+  "telegram": {
+    "enabled": true,
+    "botToken": "123456789:PASTE-YOUR-BOT-TOKEN-FROM-BOTFATHER",
+    "ownerIds": [111111111],
+    "watchChats": []
+  },
+
+  "whatsapp": {
+    "enabled": true,
+    "pairWithPhoneNumber": "",
+    "watchSelfChat": true,
+    "watchChats": ["919876543210", "group:Office Payments"]
+  },
+
+  "recipients": [
+    { "name": "Accountant", "channel": "whatsapp", "to": "919812345678" },
+    { "name": "Partners group", "channel": "whatsapp", "to": "group:Partners" },
+    { "name": "Ravi", "channel": "telegram", "to": 222222222 }
+  ],
+
+  "approval": "auto",
+  "captionTemplate": "Payment slip ({date})\n{caption}",
+  "timezone": "Asia/Kolkata",
+  "skipDuplicates": true,
+  "whatsappDelaySeconds": [2, 5]
+}

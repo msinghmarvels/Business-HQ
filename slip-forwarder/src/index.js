@@ -1,0 +1,59 @@
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { Forwarder } from './forwarder.js';
+import { Store } from './store.js';
+import { validateConfig } from './config.js';
+
+const configPath = resolve(process.argv[2] || 'config.json');
+if (!existsSync(configPath)) {
+  console.error(`No config found at ${configPath}. Copy config.example.json to config.json and fill it in.`);
+  process.exit(1);
+}
+
+const config = JSON.parse(readFileSync(configPath, 'utf8'));
+const problems = validateConfig(config);
+if (problems.length) {
+  console.error('Please fix config.json:\n' + problems.map((p) => `  - ${p}`).join('\n'));
+  process.exit(1);
+}
+
+const logger = {
+  info: (...a) => console.log(new Date().toLocaleTimeString(), ...a),
+  warn: (...a) => console.warn(new Date().toLocaleTimeString(), ...a),
+  error: (...a) => console.error(new Date().toLocaleTimeString(), ...a),
+};
+
+const channels = {};
+const services = [];
+let telegram;
+
+if (config.telegram?.enabled) {
+  const { createTelegram } = await import('./telegram.js');
+  telegram = createTelegram({ config, logger });
+  channels.telegram = telegram.channel;
+  services.push(telegram);
+}
+if (config.whatsapp?.enabled) {
+  const { createWhatsApp } = await import('./whatsapp.js');
+  const whatsapp = createWhatsApp({ config, logger });
+  channels.whatsapp = whatsapp.channel;
+  services.push(whatsapp);
+}
+
+const forwarder = new Forwarder({
+  config,
+  channels,
+  store: new Store(resolve('data/sent-slips.json')),
+  approver: telegram?.approver,
+  logger,
+});
+
+for (const s of services) await s.start(forwarder);
+logger.info(`Slip forwarder running. Recipients: ${forwarder.recipientSummary()}`);
+
+const shutdown = async () => {
+  for (const s of services) await s.stop?.();
+  process.exit(0);
+};
+process.on('SIGINT', shutdown);
+process.on('SIGTERM', shutdown);
