@@ -26,6 +26,10 @@
     { "name": "Khata group", "channel": "telegram", "to": -1001234567890 }
   ],
 
+  "rules": [
+    { "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }
+  ],
+
   "approval": "auto",
   "captionTemplate": "💸 Payment slip\nFrom: {payer}\nTo: {payee}\nAmount: {amount}\nDate: {slip_date}\nRef: {reference}\n{caption}",
   "skipDuplicates": true,

@@ -108,6 +108,7 @@ It then starts automatically when the computer boots. `pm2 logs slip-forwarder` 
 | `readSlips.apiKey` | Optional Anthropic API key. Leave empty to use `ANTHROPIC_API_KEY` or `ant auth login`. |
 | `readSlips.model` | Optional. Defaults to `claude-opus-5-5`. |
 | `recipients` | Who gets each slip. `channel` is `"whatsapp"` or `"telegram"`. For WhatsApp, `to` is a phone number with country code or `"group:<exact group name>"`. For Telegram, `to` is the numeric chat ID. |
+| `rules` | Fixed From/To names for particular slips. Each rule can have `group` (the group's name), `currency` (e.g. `"USDT"`, read off the slip or found in the sender's caption), `from` and `to`. The first rule that fits wins; slips that fit no rule use the group name and recipient name. Example: `{ "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }`. |
 | `approval` | `"auto"` sends immediately. `"telegram"` asks you first with Send/Skip buttons (needs the Telegram bot). |
 | `captionTemplate` | Text sent with each slip. Fields: `{payer}` (the group it was posted in), `{payee}` (the recipient's name from `recipients`), `{amount}`, `{slip_date}`, `{reference}`, `{slip_payer}`, `{slip_payee}` (read off the slip), `{caption}` (what the sender wrote), `{source}` (which chat it came from) and `{date}` (when it was forwarded). |
 | `timezone` | For `{date}`, e.g. `"Asia/Kolkata"`, `"Europe/London"`. Leave out to use the computer's time zone. |

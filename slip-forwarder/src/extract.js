@@ -8,17 +8,18 @@ const SCHEMA = {
     is_payment_slip: { type: 'boolean', description: 'true if this is a payment receipt, transfer slip or deposit slip' },
     payer: { type: 'string', description: 'Name of the person or business who sent/paid the money. Empty string if not shown.' },
     payee: { type: 'string', description: 'Name of the person or business who received the money. Empty string if not shown.' },
-    amount: { type: 'string', description: 'Amount with currency as written, e.g. "₹12,500.00". Empty string if not shown.' },
+    amount: { type: 'string', description: 'Amount with currency as written, e.g. "₹12,500.00" or "1,000 USDT". Empty string if not shown.' },
+    currency: { type: 'string', description: 'Currency code or crypto ticker of the payment, upper case, e.g. "INR", "USD", "USDT". Empty string if not shown.' },
     date: { type: 'string', description: 'Payment date as written on the slip. Empty string if not shown.' },
     reference: { type: 'string', description: 'Transaction / UTR / reference number. Empty string if not shown.' },
   },
-  required: ['is_payment_slip', 'payer', 'payee', 'amount', 'date', 'reference'],
+  required: ['is_payment_slip', 'payer', 'payee', 'amount', 'currency', 'date', 'reference'],
   additionalProperties: false,
 };
 
 const PROMPT =
   'Read this payment slip and extract who paid (payer), who received the money (payee), the amount, ' +
-  'the payment date and the reference number. Copy names exactly as printed (bank slips often say ' +
+  'the currency (e.g. INR, USDT), the payment date and the reference number / transaction hash. Copy names exactly as printed (bank slips often say ' +
   '"From"/"To", "Sender"/"Beneficiary", "Paid by"/"Paid to", or "Debited from"/"Credited to"). ' +
   'Use an empty string for anything that is not on the slip; never guess.';
 

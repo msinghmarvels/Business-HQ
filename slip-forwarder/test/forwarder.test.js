@@ -154,3 +154,25 @@ test('WhatsApp watchAllGroups: every group counts except the ones we send to', (
   assert.equal(matchSource({ remoteJid: 'khata@g.us' }, c), null);
   assert.equal(matchSource({ remoteJid: '918888888888@s.whatsapp.net' }, c), null);
 });
+
+test('rules: a USDT slip in "PP & KP" is From Gurmeet ji To Prince; other slips keep the defaults', async () => {
+  const tg = recorder();
+  const rules = [{ group: 'PP & KP', currency: 'USDT', from: 'Gurmeet ji', to: 'Prince' }];
+  let cur = 'USDT';
+  const extract = async () => ({ is_payment_slip: true, payer: '', payee: '', amount: `500 ${cur}`, currency: cur, date: '', reference: '' });
+  const f = new Forwarder({ config: tgOnly({ rules, captionTemplate: 'From: {payer}\nTo: {payee}' }), channels: { telegram: tg }, store: new Store(), extract, logger: quiet });
+  await f.receive({ ...slip('1'), caption: '', fromName: 'pp & kp' });
+  assert.equal(tg.calls[0].caption, 'From: Gurmeet ji\nTo: Prince');
+  cur = 'INR';
+  await f.receive({ ...slip('2'), caption: '', fromName: 'PP & KP' });
+  await f.receive({ ...slip('3'), caption: 'usdt', fromName: 'Other group' });
+  assert.equal(tg.calls[1].caption, 'From: PP & KP\nTo: Khata');
+  assert.equal(tg.calls[2].caption, 'From: Other group\nTo: Khata');
+});
+
+test('rules: without slip reading, a "usdt" caption still triggers the rule', async () => {
+  const { findRule } = await import('../src/forwarder.js');
+  const rules = [{ group: 'PP & KP', currency: 'USDT', from: 'Gurmeet ji', to: 'Prince' }];
+  assert.ok(findRule(rules, { fromName: 'PP & KP', caption: 'USDT 500' }));
+  assert.equal(findRule(rules, { fromName: 'PP & KP', caption: 'rent' }), undefined);
+});

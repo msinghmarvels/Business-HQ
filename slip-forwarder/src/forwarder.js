@@ -28,8 +28,8 @@ export function formatCaption(template, slip, { timezone, now = new Date(), reci
     caption: slip.caption || '',
     source: slip.source || '',
     // From = the group the slip was posted in; To = the group/person it is being sent to.
-    payer: slip.fromName || slip.source || '',
-    payee: recipient,
+    payer: slip.rule?.from || slip.fromName || slip.source || '',
+    payee: slip.rule?.to || recipient,
     slip_payer: d.payer || unknown,
     slip_payee: d.payee || unknown,
     amount: d.amount || unknown,
@@ -42,6 +42,25 @@ export function formatCaption(template, slip, { timezone, now = new Date(), reci
     .filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim())) // drop empty lines left by blank fields
     .join('\n')
     .trim();
+}
+
+/**
+ * Finds the first rule in config.rules that fits this slip. A rule can name a group and/or a
+ * currency, e.g. { "group": "PP & KP", "currency": "USDT", "from": "Gurmeet ji", "to": "Prince" }.
+ * The currency comes from reading the slip; the sender's caption (e.g. "usdt") also counts.
+ */
+export function findRule(rules = [], slip) {
+  const norm = (x) => String(x || '').trim().toLowerCase();
+  return rules.find((r) => {
+    if (r.group && norm(r.group) !== norm(slip.fromName)) return false;
+    if (r.currency) {
+      const cur = norm(r.currency);
+      const onSlip = norm(slip.details?.currency) === cur || norm(slip.details?.amount).includes(cur);
+      const inCaption = new RegExp(`\\b${cur.replace(/[^a-z0-9]/g, '')}\\b`, 'i').test(slip.caption || '');
+      if (!onSlip && !inCaption) return false;
+    }
+    return true;
+  });
 }
 
 export function hashSlip(slip) {
@@ -100,6 +119,8 @@ export class Forwarder {
         await this.approver?.notify?.(`⚠️ Couldn't read the names on a slip from ${slip.source} (${err.message}). Forwarding it anyway.`);
       }
     }
+
+    slip.rule = findRule(this.config.rules, slip);
 
     if (this.config.approval === 'telegram' && this.approver) {
       const id = randomUUID().slice(0, 8);
