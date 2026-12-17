@@ -27,5 +27,6 @@ export function validateConfig(c) {
 
   if (!['auto', 'telegram'].includes(c.approval || 'auto')) p.push('approval must be "auto" or "telegram"');
   if (c.approval === 'telegram' && !tg) p.push('approval "telegram" needs the Telegram bot enabled');
+  if (c.readSlips?.apiKey && !String(c.readSlips.apiKey).startsWith('sk-ant-')) p.push('readSlips.apiKey should start with sk-ant- (or leave it empty to use ANTHROPIC_API_KEY)');
   return p;
 }

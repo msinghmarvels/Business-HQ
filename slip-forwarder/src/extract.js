@@ -1,0 +1,58 @@
+import Anthropic from '@anthropic-ai/sdk';
+
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    is_payment_slip: { type: 'boolean', description: 'true if this is a payment receipt, transfer slip or deposit slip' },
+    payer: { type: 'string', description: 'Name of the person or business who sent/paid the money. Empty string if not shown.' },
+    payee: { type: 'string', description: 'Name of the person or business who received the money. Empty string if not shown.' },
+    amount: { type: 'string', description: 'Amount with currency as written, e.g. "₹12,500.00". Empty string if not shown.' },
+    date: { type: 'string', description: 'Payment date as written on the slip. Empty string if not shown.' },
+    reference: { type: 'string', description: 'Transaction / UTR / reference number. Empty string if not shown.' },
+  },
+  required: ['is_payment_slip', 'payer', 'payee', 'amount', 'date', 'reference'],
+  additionalProperties: false,
+};
+
+const PROMPT =
+  'Read this payment slip and extract who paid (payer), who received the money (payee), the amount, ' +
+  'the payment date and the reference number. Copy names exactly as printed (bank slips often say ' +
+  '"From"/"To", "Sender"/"Beneficiary", "Paid by"/"Paid to", or "Debited from"/"Credited to"). ' +
+  'Use an empty string for anything that is not on the slip; never guess.';
+
+/**
+ * Reads payer/payee/amount from a slip image or PDF with Claude.
+ * Credentials: readSlips.apiKey in config.json, else ANTHROPIC_API_KEY or an `ant auth login` profile.
+ */
+export function createExtractor({ apiKey, model = 'claude-opus-5-5', client } = {}) {
+  const anthropic = client || new Anthropic(apiKey ? { apiKey } : {});
+
+  return async function extract(slip) {
+    let fileBlock;
+    const data = slip.data.toString('base64');
+    if (slip.mimetype === 'application/pdf') {
+      fileBlock = { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } };
+    } else if (IMAGE_TYPES.includes(slip.mimetype)) {
+      fileBlock = { type: 'image', source: { type: 'base64', media_type: slip.mimetype, data } };
+    } else {
+      throw new Error(`can't read ${slip.mimetype} files`);
+    }
+
+    const response = await anthropic.beta.messages.create({
+      model,
+      max_tokens: 4000,
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: SCHEMA } },
+      messages: [{ role: 'user', content: [fileBlock, { type: 'text', text: PROMPT + (slip.caption ? `\nSender's note: ${slip.caption}` : '') }] }],
+    });
+
+    if (response.stop_reason === 'refusal') throw new Error('Claude declined to read this slip');
+    if (response.stop_reason === 'max_tokens') throw new Error('reading the slip was cut off');
+    const text = response.content.find((b) => b.type === 'text')?.text;
+    if (!text) throw new Error('no answer from Claude');
+    return JSON.parse(text);
+  };
+}

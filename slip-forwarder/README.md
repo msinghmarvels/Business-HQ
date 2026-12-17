@@ -15,6 +15,18 @@ A small agent that runs on your computer and passes on every payment slip you re
 ```
 
 * A **slip** is any photo/image or PDF that arrives from a source you chose. Text messages and other files are ignored.
+* **Reads the slip for you** (optional, on by default): Claude looks at each slip and pulls out who **paid** (sender), who **received** the money, the amount, date and reference number, and puts them in the caption, e.g.
+
+  ```
+  💸 Payment slip
+  From: Manpreet Singh
+  To: Sharma Traders
+  Amount: ₹12,500.00
+  Date: 17 Dec 2026
+  Ref: UTR 4029xxxxxx
+  ```
+
+  Pictures that aren't payment slips (a selfie in a watched chat, say) are skipped, unless you caption them "slip". If a slip can't be read, it is still forwarded with "not read" in those lines and you get a warning.
 * The same file is never sent twice (it remembers a fingerprint of each slip in `data/sent-slips.json`).
 * Optional **approval mode**: the bot shows you each slip on Telegram with **✅ Send / ✖️ Skip** buttons before anything goes out.
 * WhatsApp messages are spaced a few seconds apart so your number doesn't look like a bulk sender.
@@ -33,6 +45,21 @@ WhatsApp is connected as a **linked device of your own WhatsApp account** (like 
    * WhatsApp: a QR code appears in the terminal. On your phone open **WhatsApp ▸ Settings ▸ Linked devices ▸ Link a device** and scan it. You only do this once; the login is saved in `data/whatsapp-auth/`. After connecting, the terminal lists your WhatsApp groups so you can copy their exact names into the config.
    * If the QR code doesn't display well, put your number in `"pairWithPhoneNumber"` (e.g. `"919876543210"`) and you'll get an 8-character code to type in on your phone instead.
 6. **Test it**: send a photo of a slip to yourself in WhatsApp's "Message yourself" chat, or to your Telegram bot. Every recipient should receive it and you'll get a report.
+
+### Reading names off the slip (Claude API)
+
+This needs an Anthropic API account, which is separate from your claude.ai subscription and is billed per use. Reading one slip costs well under a cent.
+
+* Easiest: install the `ant` CLI and run `ant auth login` once on the PC that runs the forwarder. Nothing to paste into the config.
+* Or create an API key at <https://platform.claude.com> and either set it as the `ANTHROPIC_API_KEY` environment variable or paste it into `readSlips.apiKey`.
+
+To turn it off, set `"readSlips": { "enabled": false }` and remove `{payer}`, `{payee}` etc. from `captionTemplate`.
+
+### Sending to your khata group on Telegram
+
+1. Add your bot to the **khata** group (group info ▸ Add members ▸ search for your bot).
+2. In the group, send `/id`. The bot replies with the group's ID (a negative number like `-1001234567890`).
+3. Put it in `recipients`: `{ "name": "Khata group", "channel": "telegram", "to": -1001234567890 }`.
 
 ### Setting up the Telegram bot (only if you use Telegram)
 
@@ -65,9 +92,12 @@ It then starts automatically when the computer boots. `pm2 logs slip-forwarder` 
 | `whatsapp.pairWithPhoneNumber` | Optional. Link with a code instead of a QR. |
 | `whatsapp.watchSelfChat` | `true`: slips you post in "Message yourself" are forwarded. Handy for forwarding anything by hand. |
 | `whatsapp.watchChats` | Where slips arrive from automatically: phone numbers with country code (`"919876543210"`) and/or groups (`"group:Office Payments"`). Slips from anyone else are ignored. |
+| `readSlips.enabled` | Read payer, payee, amount, date and reference off each slip with Claude. |
+| `readSlips.apiKey` | Optional Anthropic API key. Leave empty to use `ANTHROPIC_API_KEY` or `ant auth login`. |
+| `readSlips.model` | Optional. Defaults to `claude-opus-5-5`. |
 | `recipients` | Who gets each slip. `channel` is `"whatsapp"` or `"telegram"`. For WhatsApp, `to` is a phone number with country code or `"group:<exact group name>"`. For Telegram, `to` is the numeric chat ID. |
 | `approval` | `"auto"` sends immediately. `"telegram"` asks you first with Send/Skip buttons (needs the Telegram bot). |
-| `captionTemplate` | Text sent with each slip. `{date}`, `{caption}` (what the sender wrote) and `{source}` are filled in. |
+| `captionTemplate` | Text sent with each slip. Fields: `{payer}`, `{payee}`, `{amount}`, `{slip_date}`, `{reference}` (read off the slip), `{caption}` (what the sender wrote), `{source}` (which chat it came from) and `{date}` (when it was forwarded). |
 | `timezone` | For `{date}`, e.g. `"Asia/Kolkata"`, `"Europe/London"`. Leave out to use the computer's time zone. |
 | `skipDuplicates` | `true` (default) never sends the same file twice. |
 | `whatsappDelaySeconds` | Random pause between WhatsApp sends, `[min, max]`. |

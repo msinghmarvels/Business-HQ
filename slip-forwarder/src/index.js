@@ -40,7 +40,14 @@ if (config.whatsapp?.enabled) {
   services.push(whatsapp);
 }
 
+let extract;
+if (config.readSlips?.enabled) {
+  const { createExtractor } = await import('./extract.js');
+  extract = createExtractor({ apiKey: config.readSlips.apiKey || undefined, model: config.readSlips.model || undefined });
+}
+
 const forwarder = new Forwarder({
+  extract,
   config,
   channels,
   store: new Store(resolve('data/sent-slips.json')),

@@ -21,11 +21,23 @@ export function formatCaption(template, slip, { timezone, now = new Date() } = {
     timeZone: timezone || undefined,
     day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
   });
+  const d = slip.details || {};
+  const unknown = slip.details ? 'not on slip' : 'not read';
+  const fields = {
+    date,
+    caption: slip.caption || '',
+    source: slip.source || '',
+    payer: d.payer || unknown,
+    payee: d.payee || unknown,
+    amount: d.amount || unknown,
+    slip_date: d.date || unknown,
+    reference: d.reference || unknown,
+  };
   return (template || '{caption}')
-    .replaceAll('{date}', date)
-    .replaceAll('{caption}', slip.caption || '')
-    .replaceAll('{source}', slip.source || '')
-    .replace(/\n+$/g, '')
+    .replace(/\{(\w+)\}/g, (m, k) => (k in fields ? fields[k] : m))
+    .split('\n')
+    .filter((line, i, all) => line.trim() || (i > 0 && all[i - 1].trim())) // drop empty lines left by blank fields
+    .join('\n')
     .trim();
 }
 
@@ -42,10 +54,12 @@ export class Forwarder {
    * @param {Record<string, Channel>} opts.channels  e.g. { whatsapp, telegram }
    * @param {import('./store.js').Store} opts.store
    * @param {object} [opts.approver] has ask(slip, id, summary) and notify(text); used when approval = "telegram"
+   * @param {(slip: Slip) => Promise<object>} [opts.extract]  reads payer/payee/amount from the slip
    * @param {object} [opts.logger]
    * @param {(ms:number)=>Promise<void>} [opts.sleep]
    */
-  constructor({ config, channels, store, approver, logger = console, sleep: sleepFn = sleep }) {
+  constructor({ config, channels, store, approver, extract, logger = console, sleep: sleepFn = sleep }) {
+    this.extract = extract;
     this.config = config;
     this.channels = channels;
     this.store = store;
@@ -69,10 +83,26 @@ export class Forwarder {
       return { status: 'duplicate' };
     }
 
+    if (this.extract) {
+      try {
+        slip.details = await this.extract(slip);
+        // Pictures that aren't payment slips are dropped, unless the sender captioned them "slip".
+        if (slip.details.is_payment_slip === false && !/\bslip\b/i.test(slip.caption || '')) {
+          this.log.info(`Ignored a picture from ${slip.source}: it doesn't look like a payment slip.`);
+          await this.approver?.notify?.(`ℹ️ Ignored a picture from ${slip.source}: it doesn't look like a payment slip. Send it again with the caption "slip" to force it.`);
+          return { status: 'not-a-slip' };
+        }
+      } catch (err) {
+        this.log.warn(`Could not read names from the slip: ${err.message}`);
+        await this.approver?.notify?.(`⚠️ Couldn't read the names on a slip from ${slip.source} (${err.message}). Forwarding it anyway.`);
+      }
+    }
+
     if (this.config.approval === 'telegram' && this.approver) {
       const id = randomUUID().slice(0, 8);
       this.pending.set(id, { slip, hash });
-      await this.approver.ask(slip, id, `New slip from ${slip.source}.\nSend to: ${this.recipientSummary()}?`);
+      const preview = formatCaption(this.config.captionTemplate, slip, { timezone: this.config.timezone });
+      await this.approver.ask(slip, id, `New slip from ${slip.source}.\n\n${preview}\n\nSend to: ${this.recipientSummary()}?`);
       return { status: 'awaiting-approval', id };
     }
 
@@ -117,7 +147,7 @@ export class Forwarder {
     const sent = results.filter((x) => x.ok).map((x) => x.name);
     const failed = results.filter((x) => !x.ok);
     if (sent.length) {
-      this.store.add(hash, { source: slip.source, fileName: slip.fileName, sentTo: sent });
+      this.store.add(hash, { source: slip.source, fileName: slip.fileName, details: slip.details, sentTo: sent });
     }
 
     const lines = [`✅ Slip from ${slip.source} sent to ${sent.length}/${results.length}: ${sent.join(', ') || 'nobody'}`];

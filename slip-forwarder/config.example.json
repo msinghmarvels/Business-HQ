@@ -12,18 +12,20 @@
     "enabled": true,
     "pairWithPhoneNumber": "",
     "watchSelfChat": true,
-    "watchChats": ["919876543210", "group:Office Payments"]
+    "watchChats": []
+  },
+
+  "readSlips": {
+    "enabled": true,
+    "apiKey": ""
   },
 
   "recipients": [
-    { "name": "Accountant", "channel": "whatsapp", "to": "919812345678" },
-    { "name": "Partners group", "channel": "whatsapp", "to": "group:Partners" },
-    { "name": "Ravi", "channel": "telegram", "to": 222222222 }
+    { "name": "Khata group", "channel": "telegram", "to": -1001234567890 }
   ],
 
   "approval": "auto",
-  "captionTemplate": "Payment slip ({date})\n{caption}",
-  "timezone": "Asia/Kolkata",
+  "captionTemplate": "💸 Payment slip\nFrom: {payer}\nTo: {payee}\nAmount: {amount}\nDate: {slip_date}\nRef: {reference}\n{caption}",
   "skipDuplicates": true,
   "whatsappDelaySeconds": [2, 5]
 }
